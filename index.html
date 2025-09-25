@@ -1,0 +1,1225 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8" />
+<title>Trận đấu Pokémon Mini (Sửa lỗi HP)</title>
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<style>
+  body { font-family: Arial, Helvetica, sans-serif; background: linear-gradient(#dfeffb,#fff); margin:0; padding:20px; display:flex; gap:20px; justify-content:center; }
+  .game { width:900px; max-width:100%; background:#fff; border-radius:10px; box-shadow:0 6px 20px rgba(0,0,0,0.12); padding:16px; }
+  h1 { margin:0 0 8px 0; font-size:20px; }
+  #battle { display:none; gap:12px; align-items:flex-start; }
+  #overworld { display:flex; justify-content:center; }
+  canvas { background:linear-gradient(#aee,#f7f7ff); border-radius:8px; position:relative; }
+  .panel { flex:1; min-width:260px; }
+  .hud { background:#f2f6ff; padding:10px; border-radius:8px; margin-bottom:10px; }
+  .hpbar { height:14px; background:linear-gradient(to right, #ccc, #ddd); border-radius:8px; overflow:hidden; width:100%; }
+  .hpfill { height:100%; background:linear-gradient(#76d36b,#2ca02c); width:100%; transition: width 0.3s ease-in-out; }
+  .hpfill.red { background:linear-gradient(#ff6b6b, #e53e3e); }
+  .stats { display:flex; justify-content:space-between; margin-top:6px; font-size:13px; }
+  .moves { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; }
+  button.move {
+    padding:10px 14px;
+    border-radius:12px;
+    border:1px solid #999;
+    background:#fff;
+    cursor:pointer;
+    min-width:120px;
+    transition: background 0.1s;
+    font-weight: bold;
+    box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+  }
+  button.move:hover { background:#f0f0f0; }
+  button.move:active { transform:translateY(2px); box-shadow: none; }
+  button.damaging-move {
+    background: #64b5f6;
+    color: white;
+    border-color: #2199f3;
+  }
+  button.damaging-move:hover {
+    background: #42a5f5;
+  }
+  button.non-damaging-move {
+    background: #a0aec0;
+    color: #4a5568;
+    border-color: #718096;
+  }
+  button.non-damaging-move:hover {
+    background: #718096;
+    color: white;
+  }
+  #log { height:220px; overflow-y:auto; background:#111827; color:#e6eefb; padding:12px; border-radius:8px; font-size:14px; line-height:1.5; }
+  .choose { display:flex; flex-wrap: wrap; gap:12px; }
+  .starter {
+    padding:10px 12px;
+    border-radius:12px;
+    border:1px solid #ccc;
+    cursor:pointer;
+    background:#fff;
+    transition: transform 0.2s, box-shadow 0.2s;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+  }
+  .starter:hover { transform: translateY(-2px); box-shadow: 0 4px 8px rgba(0,0,0,0.15); }
+  .starter.selected {
+    outline:4px solid #ffd54f;
+    transform: scale(1.05);
+    box-shadow: 0 6px 12px rgba(0,0,0,0.2);
+    border-color: #ffc107;
+  }
+  .controls { margin-top:12px; display:flex; gap:10px; justify-content:flex-end; }
+  button {
+    padding:10px 16px;
+    border-radius:12px;
+    border:none;
+    background:#4299e1;
+    color:white;
+    font-weight:bold;
+    cursor:pointer;
+    transition: background 0.2s;
+    box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+  }
+  button:disabled { background:#a0aec0; cursor: not-allowed; }
+  button:hover:not(:disabled) { background:#3182ce; }
+  #catchBtn { background:#f06292; }
+  #catchBtn:hover { background:#d81b60; }
+  #healBtn { background: #81c784; }
+  #healBtn:hover { background: #66bb6a; }
+  #bagBtn { background: #4a5568; }
+  #bagBtn:hover { background: #2d3748; }
+  footer { margin-top:12px; font-size:12px; color:#666; text-align: center; }
+
+  /* New CSS for the message box and modals */
+  .message-box {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    background-color: rgba(0, 0, 0, 0.85);
+    color: white;
+    padding: 20px 30px;
+    border-radius: 12px;
+    z-index: 1000;
+    font-size: 1.3em;
+    font-weight: bold;
+    text-align: center;
+    opacity: 0;
+    transition: opacity 0.5s ease-in-out;
+    box-shadow: 0 8px 20px rgba(0,0,0,0.3);
+  }
+
+  .name-input { margin-bottom: 12px; display: flex; flex-direction: column; gap: 8px; }
+  .name-input input { padding: 8px; border-radius: 6px; border: 1px solid #ccc; width: 100%; box-sizing: border-box; }
+
+  .modal-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background-color: rgba(0, 0, 0, 0.7);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 999;
+  }
+  .modal-content {
+    background-color: #fff;
+    padding: 24px;
+    border-radius: 12px;
+    max-width: 500px;
+    width: 90%;
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+  }
+  .bag-section h3 { margin-top: 0; border-bottom: 1px solid #eee; padding-bottom: 8px; }
+  #bagPokemonList { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+  #bagPokemonList li { background: #f0f0f0; padding: 8px 12px; border-radius: 8px; font-size: 14px; display: flex; align-items: center; gap: 8px;}
+  #bagItemList { list-style: none; padding: 0; margin: 0; }
+  #bagItemList li { padding: 8px 0; border-bottom: 1px solid #eee; display: flex; justify-content: space-between; align-items: center;}
+  #bagItemList li:last-child { border-bottom: none; }
+  #closeBagBtn, #closeShopBtn { margin-top: 16px; width: 100%; background: #e53e3e; }
+  #closeBagBtn:hover, #closeShopBtn:hover { background: #c53030; }
+
+  #shopItemsList { list-style: none; padding: 0; margin: 0; }
+  #shopItemsList li { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid #eee; }
+  #shopItemsList li:last-child { border-bottom: none; }
+  #shopMoney { font-weight: bold; margin-bottom: 12px; text-align: right; }
+
+  .learn-move-modal {
+    text-align: center;
+  }
+  .learn-move-modal .move-buttons {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 16px;
+  }
+  .learn-move-modal .move-buttons button {
+    width: 100%;
+    background: #6c757d;
+    color: white;
+  }
+  .learn-move-modal .move-buttons button:hover {
+    background: #5a6268;
+  }
+  .learn-move-modal .new-move-btn {
+    background: #28a745;
+    font-weight: bold;
+  }
+  .learn-move-modal .new-move-btn:hover {
+    background: #218838;
+  }
+  .learn-move-modal .skip-btn {
+    background: #dc3545;
+  }
+  .learn-move-modal .skip-btn:hover {
+    background: #c82333;
+  }
+  .battle-actions {
+      display: flex;
+      gap: 8px;
+  }
+  #waitBtn {
+      background: #4a5568;
+  }
+  #waitBtn:hover {
+      background: #2d3748;
+  }
+
+  /* New CSS for damage numbers */
+  .damage-number {
+    position: absolute;
+    font-size: 24px;
+    font-weight: bold;
+    color: #ff4500;
+    text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.7);
+    animation: floatUpAndFadeOut 1s ease-out forwards;
+    pointer-events: none; /* Allows clicks to pass through */
+  }
+
+  @keyframes floatUpAndFadeOut {
+    0% { transform: translateY(0); opacity: 1; }
+    100% { transform: translateY(-50px); opacity: 0; }
+  }
+</style>
+</head>
+<body>
+  <div class="game">
+    <h1>Trận đấu Pokémon Mini</h1>
+
+    <!-- Overworld Map -->
+    <div id="overworld">
+      <canvas id="mapCanvas" width="480" height="400"></canvas>
+      <div style="margin-top: 10px;">
+        <div id="playerMoney" style="font-weight: bold; margin-bottom: 8px;">Tiền: 0</div>
+        <button id="bagBtn">Balo (Phím W)</button>
+      </div>
+    </div>
+
+    <!-- Bag Modal -->
+    <div id="bag" class="modal-overlay" style="display: none;">
+      <div class="modal-content">
+        <h2>Balo của bạn</h2>
+        <div class="bag-section">
+          <h3>Pokémon đã bắt</h3>
+          <ul id="bagPokemonList"></ul>
+        </div>
+        <div class="bag-section" style="margin-top: 16px;">
+          <h3>Vật phẩm</h3>
+          <ul id="bagItemList"></ul>
+        </div>
+        <button id="closeBagBtn">Đóng</button>
+      </div>
+    </div>
+
+    <!-- Shop Modal -->
+    <div id="shop" class="modal-overlay" style="display: none;">
+      <div class="modal-content">
+        <h2>Chào mừng đến Poké Mart!</h2>
+        <div id="shopMoney">Tiền của bạn: 0</div>
+        <ul id="shopItemsList"></ul>
+        <button id="closeShopBtn">Đóng</button>
+      </div>
+    </div>
+
+    <!-- Move Learning Modal -->
+    <div id="learnMoveModal" class="modal-overlay" style="display: none;">
+      <div class="modal-content learn-move-modal">
+        <h2 id="learnMoveTitle"></h2>
+        <div class="move-buttons" id="learnMoveButtons"></div>
+      </div>
+    </div>
+
+    <!-- Setup Screen (Hidden initially) -->
+    <div id="setup" class="hud" style="display:none;">
+      <div>
+        Chào mừng đến vùng đất Hoenn! Tôi là Giáo sư Birch. Một thế giới đầy phiêu lưu đang chờ đợi bạn. Nhưng trước hết, hãy nói cho tôi biết tên bạn là gì và tên đối thủ của bạn là gì?
+      </div>
+      <div class="name-input">
+        <label for="playerNameInput" style="font-weight: bold;">Tên của bạn:</label>
+        <input type="text" id="playerNameInput" placeholder="Nhập tên của bạn...">
+        <label for="rivalNameInput" style="font-weight: bold;">Tên đối thủ:</label>
+        <input type="text" id="rivalNameInput" placeholder="Nhập tên đối thủ...">
+      </div>
+      <div>
+        Tuyệt vời! Bây giờ, hãy chọn một trong ba Pokémon này để bắt đầu cuộc hành trình của riêng mình!
+      </div>
+      <div class="choose">
+        <div class="starter" data-id="treecko">Treecko 🦎 (Cỏ)</div>
+        <div class="starter" data-id="torchic">Torchic 🐔 (Lửa)</div>
+        <div class="starter" data-id="mudkip">Mudkip 🐟 (Nước)</div>
+      </div>
+      <div class="controls">
+        <button id="startBtn">Bắt đầu hành trình</button>
+        <button id="resetBtn">Đặt lại</button>
+      </div>
+    </div>
+
+    <!-- Battle Screen (Hidden initially) -->
+    <div id="battle">
+      <div class="panel">
+        <div class="hud">
+          <div style="font-weight:bold">Pokémon Hoang dã</div>
+          <div id="enemyName">?</div>
+          <div class="hpbar" style="margin-top:6px;"><div id="enemyHP" class="hpfill"></div></div>
+          <div class="stats"><div id="enemyHPText">HP: 0/0</div><div id="enemyLevel">Cấp 1</div></div>
+        </div>
+
+        <canvas id="field" width="480" height="260"></canvas>
+
+      </div>
+
+      <div class="panel">
+        <div class="hud">
+          <div style="font-weight:bold">Pokémon của bạn</div>
+          <div id="playerName">?</div>
+          <div class="hpbar" style="margin-top:6px;"><div id="playerHP" class="hpfill"></div></div>
+          <div class="stats">
+            <div id="playerHPText">HP: 0/0</div>
+            <div id="playerLevel">Cấp 5</div>
+          </div>
+          <div class="stats">
+             <div id="playerExpText">EXP: 0/0</div>
+          </div>
+
+          <div class="moves" id="movesArea"></div>
+
+          <div class="battle-actions" style="margin-top:8px;">
+            <button id="waitBtn">Đợi</button>
+            <button id="healBtn">Dùng Thuốc</button>
+            <button id="catchBtn">Ném Pokéball</button>
+          </div>
+        </div>
+
+        <div id="log"></div>
+      </div>
+    </div>
+
+    <footer>Điều khiển: Sử dụng các phím mũi tên để di chuyển. Bấm phím W để mở balo. Nhấp vào một chiêu thức để tấn công. Cố gắng bắt Pokémon hoang dã khi HP của nó thấp.</footer>
+  </div>
+
+  <!-- New element for the message box -->
+  <div id="messageBox" class="message-box"></div>
+
+<script>
+/* --- Dữ liệu Pokémon và Kỹ năng --- */
+const POKEMON_DB = {
+  treecko: {
+    name: "Treecko",
+    type: "Cỏ",
+    baseMaxHp: 65,
+    moves: [
+      { name: "Pound", power: 10, type: "Bình thường" },
+      { name: "Leer", power: 0, type: "Bình thường" }
+    ],
+    learnset: {
+      10: { name: "Quick Attack", power: 15, type: "Bình thường" },
+      15: { name: "Absorb", power: 20, type: "Cỏ" }
+    },
+    sprite: "🦎"
+  },
+  torchic: {
+    name: "Torchic",
+    type: "Lửa",
+    baseMaxHp: 70,
+    moves: [
+      { name: "Scratch", power: 12, type: "Bình thường" },
+      { name: "Growl", power: 0, type: "Bình thường" }
+    ],
+    learnset: {
+      10: { name: "Ember", power: 18, type: "Lửa" },
+      15: { name: "Focus Energy", power: 0, type: "Bình thường" }
+    },
+    sprite: "🐔"
+  },
+  mudkip: {
+    name: "Mudkip",
+    type: "Nước",
+    baseMaxHp: 75,
+    moves: [
+      { name: "Tackle", power: 11, type: "Bình thường" },
+      { name: "Water Gun", power: 15, type: "Nước" }
+    ],
+    learnset: {
+      10: { name: "Mud-Slap", power: 12, type: "Đất" },
+      15: { name: "Foresight", power: 0, type: "Bình thường" }
+    },
+    sprite: "🐟"
+  },
+  poochyena: {
+    name: "Poochyena",
+    type: "Bóng tối",
+    baseMaxHp: 40,
+    moves: [
+      { name: "Tackle", power: 8, type: "Bình thường" },
+      { name: "Howl", power: 0, type: "Bình thường" }
+    ],
+    learnset: {}, // Không học thêm kỹ năng nào
+    sprite: "🐺"
+  },
+  wurmple: {
+    name: "Wurmple",
+    type: "Côn trùng",
+    baseMaxHp: 35,
+    moves: [
+      { name: "Tackle", power: 7, type: "Bình thường" },
+      { name: "String Shot", power: 0, type: "Côn trùng" }
+    ],
+    learnset: {},
+    sprite: "🐛"
+  },
+  zigzagoon: {
+    name: "Zigzagoon",
+    type: "Bình thường",
+    baseMaxHp: 50,
+    moves: [
+      { name: "Tackle", power: 9, type: "Bình thường" },
+      { name: "Growl", power: 0, type: "Bình thường" }
+    ],
+    learnset: {},
+    sprite: "🦝"
+  },
+  ralts: {
+    name: "Ralts",
+    type: "Tâm linh",
+    baseMaxHp: 45,
+    moves: [
+      { name: "Confusion", power: 10, type: "Tâm linh" },
+      { name: "Growl", power: 0, type: "Bình thường" }
+    ],
+    learnset: {},
+    sprite: "🧚"
+  }
+};
+
+const GYM_LEADER = {
+  name: "Brawly",
+  type: "Chiến đấu",
+  baseMaxHp: 80,
+  moves: [
+    { name: "Rock Smash", power: 20, type: "Chiến đấu" },
+    { name: "Bulk Up", power: 0, type: "Chiến đấu" }
+  ],
+  sprite: "🥋"
+};
+
+const WILD_POKEMON_IDS = ['poochyena', 'wurmple', 'zigzagoon', 'ralts'];
+const STARTER_ADVANTAGE = {
+  "treecko": "torchic",
+  "torchic": "mudkip",
+  "mudkip": "treecko"
+};
+
+const GRASS_PATCHES = [
+  { x: 100, y: 100, width: 80, height: 80 },
+  { x: 300, y: 250, width: 100, height: 100 },
+  { x: 20, y: 250, width: 80, height: 80 },
+];
+
+const BUILDINGS = {
+  center: { x: 250, y: 50, width: 50, height: 50, color: 'white', name: 'Poké Center' },
+  mart: { x: 350, y: 50, width: 50, height: 50, color: '#e53e3e', name: 'Poké Mart' },
+  gym: { x: 50, y: 50, width: 50, height: 50, color: '#1a202c', name: 'Gym' },
+};
+
+const POKE_MART_ITEMS = {
+  pokeball: { name: 'Pokéball', price: 100 },
+  potion: { name: 'Thuốc Hồi Phục', price: 200 }
+};
+
+const SHINY_CHANCE = 1 / 200;
+
+/* --- Hiệu quả loại đơn giản --- */
+function typeMultiplier(moveType, targetType) {
+  const strong = {
+    "Lửa": ["Cỏ", "Côn trùng"],
+    "Nước": ["Lửa"],
+    "Cỏ": ["Nước"],
+    "Chiến đấu": ["Bình thường"],
+    "Bóng tối": ["Tâm linh"],
+    "Tâm linh": ["Chiến đấu"],
+    "Côn trùng": ["Cỏ"]
+  };
+  const weak = {
+    "Lửa": ["Nước"],
+    "Nước": ["Cỏ"],
+    "Cỏ": ["Lửa"],
+    "Chiến đấu": ["Chiến đấu"],
+    "Bóng tối": ["Bóng tối"],
+    "Côn trùng": ["Lửa"],
+    "Tâm linh": ["Bóng tối"]
+  };
+  if (strong[moveType] && strong[moveType].includes(targetType)) return 1.6;
+  if (weak[moveType] && weak[moveType].includes(targetType)) return 0.7;
+  return 1.0;
+}
+
+/* --- Trạng thái trò chơi --- */
+let player = null;
+let enemy = null;
+let logEl = document.getElementById('log');
+let selectedStarter = null;
+let playerName = '';
+let rivalName = '';
+let gameState = 'setup'; // Trạng thái ban đầu là setup
+let playerPosition = { x: 50, y: 350 };
+const playerSpeed = 5;
+
+/* --- Tham chiếu UI --- */
+const starters = document.querySelectorAll('.starter');
+const playerNameInput = document.getElementById('playerNameInput');
+const rivalNameInput = document.getElementById('rivalNameInput');
+const startBtn = document.getElementById('startBtn');
+const overworldEl = document.getElementById('overworld');
+const setupEl = document.getElementById('setup');
+const battleEl = document.getElementById('battle');
+const bagBtn = document.getElementById('bagBtn');
+const bagEl = document.getElementById('bag');
+const closeBagBtn = document.getElementById('closeBagBtn');
+const bagPokemonList = document.getElementById('bagPokemonList');
+const bagItemList = document.getElementById('bagItemList');
+const playerMoneyEl = document.getElementById('playerMoney');
+const shopEl = document.getElementById('shop');
+const closeShopBtn = document.getElementById('closeShopBtn');
+const shopItemsList = document.getElementById('shopItemsList');
+const shopMoneyEl = document.getElementById('shopMoney');
+const learnMoveModal = document.getElementById('learnMoveModal');
+const learnMoveTitle = document.getElementById('learnMoveTitle');
+const learnMoveButtons = document.getElementById('learnMoveButtons');
+const waitBtn = document.getElementById('waitBtn');
+
+bagBtn.addEventListener('click', toggleBag);
+closeBagBtn.addEventListener('click', toggleBag);
+closeShopBtn.addEventListener('click', () => { shopEl.style.display = 'none'; });
+waitBtn.addEventListener('click', () => {
+    if (battleActive && playerTurn) {
+        log(`${player.name} đã chờ đợi...`);
+        playerTurn = false;
+        setTimeout(enemyTurn, 800);
+    }
+});
+
+function checkStartEligibility() {
+  const name = playerNameInput.value.trim();
+  const rival = rivalNameInput.value.trim();
+  const starterSelected = selectedStarter !== null;
+  startBtn.disabled = !(name && rival && starterSelected);
+}
+
+starters.forEach(s => s.addEventListener('click', () => {
+  starters.forEach(x => x.classList.remove('selected'));
+  s.classList.add('selected');
+  selectedStarter = s.getAttribute('data-id');
+  checkStartEligibility();
+}));
+
+playerNameInput.addEventListener('input', checkStartEligibility);
+rivalNameInput.addEventListener('input', checkStartEligibility);
+
+// Bắt đầu trò chơi chính thức sau khi setup
+document.getElementById('startBtn').addEventListener('click', () => {
+  if (playerNameInput.value.trim() && rivalNameInput.value.trim() && selectedStarter) {
+    initializeGame();
+  }
+});
+
+document.getElementById('resetBtn').addEventListener('click', () => location.reload());
+document.getElementById('healBtn').addEventListener('click', usePotion);
+document.getElementById('catchBtn').addEventListener('click', tryCatch);
+
+/* --- Vẽ Canvas --- */
+const mapCanvas = document.getElementById('mapCanvas');
+const mapCtx = mapCanvas.getContext('2d');
+const fieldCanvas = document.getElementById('field');
+const fieldCtx = fieldCanvas.getContext('2d');
+
+function drawMap() {
+  mapCtx.clearRect(0,0,mapCanvas.width,mapCanvas.height);
+  // draw background
+  mapCtx.fillStyle = '#aee';
+  mapCtx.fillRect(0,0,mapCanvas.width,mapCanvas.height);
+
+  // draw grass patches
+  GRASS_PATCHES.forEach(patch => {
+    mapCtx.fillStyle = '#228B22';
+    mapCtx.fillRect(patch.x, patch.y, patch.width, patch.height);
+  });
+
+  // draw buildings
+  for (const key in BUILDINGS) {
+    const building = BUILDINGS[key];
+    mapCtx.fillStyle = building.color;
+    mapCtx.fillRect(building.x, building.y, building.width, building.height);
+    mapCtx.fillStyle = 'black';
+    mapCtx.textAlign = 'center';
+    mapCtx.font = '10px Arial';
+    mapCtx.fillText(building.name, building.x + building.width / 2, building.y + building.height + 10);
+  }
+
+  // draw player
+  mapCtx.fillStyle = 'red';
+  mapCtx.font = '24px Arial';
+  mapCtx.fillText('Bạn', playerPosition.x, playerPosition.y + 20);
+  mapCtx.fillText('🧑', playerPosition.x + 20, playerPosition.y);
+
+  if (player) {
+    playerMoneyEl.textContent = `Tiền: ${player.money}`;
+  }
+}
+
+function drawField() {
+  fieldCtx.clearRect(0,0,fieldCanvas.width,fieldCanvas.height);
+  // nền
+  fieldCtx.fillStyle = '#dff7ff';
+  fieldCtx.fillRect(0,0,fieldCanvas.width,fieldCanvas.height);
+
+  // kẻ địch (bên trái)
+  fieldCtx.fillStyle = '#222';
+  fieldCtx.font = '40px serif';
+  fieldCtx.fillText(enemy.sprite, 60, 110);
+  fieldCtx.fillStyle = '#000';
+  fieldCtx.font = '16px Arial';
+  fieldCtx.fillText(`${enemy.name} Cấp ${enemy.level}`, 20, 150);
+
+  // người chơi (bên phải)
+  fieldCtx.fillStyle = '#222';
+  fieldCtx.font = '40px serif';
+  fieldCtx.fillText(player.sprite, 380, 200);
+  fieldCtx.fillStyle = '#000';
+  fieldCtx.font = '16px Arial';
+  fieldCtx.fillText(`${player.name} Cấp ${player.level}`, 330, 240);
+}
+
+/* --- Ghi nhật ký --- */
+function log(s) {
+  const p = document.createElement('div');
+  p.textContent = s;
+  logEl.appendChild(p);
+  logEl.scrollTop = logEl.scrollHeight;
+}
+
+/* --- Trợ giúp --- */
+function clamp(v,a,b){ return Math.max(a, Math.min(b, v)); }
+
+function updateHUDs() {
+  if (!player || !enemy) return;
+  document.getElementById('playerName').textContent = `${player.name} (${player.type})`;
+  document.getElementById('enemyName').textContent = `${enemy.isShiny ? '⭐ ' : ''}${enemy.name} (${enemy.type})`;
+
+  // Cập nhật HP của người chơi
+  document.getElementById('playerHPText').textContent = `HP: ${player.hp}/${player.maxHp}`;
+  const playerHPFill = document.getElementById('playerHP');
+  playerHPFill.style.width = `${(player.hp/player.maxHp)*100}%`;
+  if (player.hp <= 0) {
+    playerHPFill.classList.add('red');
+    document.getElementById('playerName').textContent += " (Đã ngất)";
+  } else {
+    playerHPFill.classList.remove('red');
+  }
+
+  // Cập nhật HP của kẻ địch
+  document.getElementById('enemyHPText').textContent = `HP: ${enemy.hp}/${enemy.maxHp}`;
+  const enemyHPFill = document.getElementById('enemyHP');
+  enemyHPFill.style.width = `${(enemy.hp/enemy.maxHp)*100}%`;
+  if (enemy.hp <= 0) {
+    enemyHPFill.classList.add('red');
+    document.getElementById('enemyName').textContent += " (Đã ngất)";
+  } else {
+    enemyHPFill.classList.remove('red');
+  }
+
+  document.getElementById('playerLevel').textContent = `Cấp ${player.level}`;
+  document.getElementById('enemyLevel').textContent = `Cấp ${enemy.level}`;
+  document.getElementById('playerExpText').textContent = `EXP: ${player.exp}/${player.expToNextLevel}`;
+  document.getElementById('healBtn').textContent = `Dùng Thuốc (${player.bag.items.potion})`;
+  document.getElementById('catchBtn').textContent = `Ném Pokéball (${player.bag.items.pokeball})`;
+}
+
+/* --- Tính toán sát thương --- */
+function calculateDamage(attacker, move, defender) {
+  if (move.power === 0) {
+    return 0;
+  }
+  const base = move.power * (attacker.level / Math.max(1, defender.level));
+  const rnd = 0.85 + Math.random()*0.3;
+  const typeMult = typeMultiplier(move.type, defender.type);
+  const dmg = Math.round(base * rnd * typeMult);
+  return Math.max(1, dmg);
+}
+
+/* --- Phản hồi sát thương trực quan --- */
+function showDamageNumber(damage, target) {
+    const damageNumber = document.createElement('div');
+    damageNumber.textContent = `-${damage}`;
+    damageNumber.className = 'damage-number';
+
+    // Position the damage number near the target's sprite
+    let top, left;
+    if (target === enemy) {
+        top = fieldCanvas.offsetTop + 40;
+        left = fieldCanvas.offsetLeft + 60;
+    } else {
+        top = fieldCanvas.offsetTop + 130;
+        left = fieldCanvas.offsetLeft + 360;
+    }
+
+    damageNumber.style.top = `${top}px`;
+    damageNumber.style.left = `${left}px`;
+
+    document.body.appendChild(damageNumber);
+
+    setTimeout(() => {
+        damageNumber.remove();
+    }, 1000);
+}
+
+/* --- Giải quyết lượt đấu --- */
+let playerTurn = true;
+let battleActive = false;
+let isGymBattle = false;
+
+function playerUseMove(moveIndex) {
+  if (!battleActive || !playerTurn) return;
+  const move = player.moves[moveIndex];
+
+  log(`${player.name} đã dùng ${move.name}!`);
+
+  if (move.power > 0) {
+      const damage = calculateDamage(player, move, enemy);
+      enemy.hp = clamp(enemy.hp - damage, 0, enemy.maxHp);
+      log(`Gây ra ${damage} sát thương.`);
+      showDamageNumber(damage, enemy);
+  } else {
+      log(`Nhưng nó không gây sát thương trực tiếp.`);
+  }
+
+  updateHUDs();
+  drawField();
+  checkEndOfBattle();
+  if (battleActive) {
+    playerTurn = false;
+    setTimeout(enemyTurn, 800);
+  }
+}
+
+function enemyTurn() {
+  if (!battleActive) return;
+  const move = enemy.moves[Math.floor(Math.random()*enemy.moves.length)];
+
+  log(`${enemy.name} đã dùng ${move.name}!`);
+
+  if (move.power > 0) {
+      const damage = calculateDamage(enemy, move, player);
+      player.hp = clamp(player.hp - damage, 0, player.maxHp);
+      log(`Gây ra ${damage} sát thương.`);
+      showDamageNumber(damage, player);
+  } else {
+    log(`Nhưng nó không gây sát thương trực tiếp.`);
+  }
+
+  updateHUDs();
+  drawField();
+  checkEndOfBattle();
+  if(battleActive){
+    playerTurn = true;
+  }
+}
+
+/* --- Chức năng hệ thống lên cấp mới --- */
+function gainExperience() {
+  const xpGained = Math.round(enemy.level * 10 + (Math.random() * 10));
+  player.exp += xpGained;
+  log(`Pokémon ${player.name} của bạn đã nhận được ${xpGained} kinh nghiệm!`);
+  updateHUDs();
+
+  if (player.exp >= player.expToNextLevel) {
+    levelUp();
+  }
+}
+
+function levelUp() {
+  const oldLevel = player.level;
+  player.level++;
+  player.maxHp = Math.round(player.maxHp * 1.15);
+  player.hp = player.maxHp;
+  player.moves.forEach(move => {
+    if (move.power > 0) {
+        move.power = Math.round(move.power * 1.1);
+    }
+  });
+  player.expToNextLevel = Math.round(player.expToNextLevel * 1.5);
+  player.exp = 0;
+
+  log(`Pokémon ${player.name} của bạn đã lên cấp ${player.level}!`);
+  log(`Chỉ số của nó đã được cải thiện! HP tối đa: ${player.maxHp}`);
+
+  // Kiểm tra xem có kỹ năng mới để học không
+  const newMove = POKEMON_DB[player.originalId].learnset[player.level];
+  if (newMove) {
+    learnNewMove(newMove);
+  } else {
+    updateHUDs();
+    renderMovesUI();
+  }
+}
+
+function learnNewMove(newMove) {
+  battleActive = false; // Tạm dừng trận đấu
+  learnMoveModal.style.display = 'flex';
+  learnMoveTitle.textContent = `${player.name} muốn học ${newMove.name}!`;
+
+  // Xóa các nút cũ
+  learnMoveButtons.innerHTML = '';
+
+  // Thêm nút cho kỹ năng mới (nếu có chỗ)
+  if (player.moves.length < 4) {
+    const learnBtn = document.createElement('button');
+    learnBtn.className = 'new-move-btn';
+    learnBtn.textContent = `Học ${newMove.name} (${newMove.type}, Sức mạnh ${newMove.power})`;
+    learnBtn.onclick = () => {
+      player.moves.push(newMove);
+      log(`${player.name} đã học ${newMove.name}!`);
+      closeLearnMoveModal();
+    };
+    learnMoveButtons.appendChild(learnBtn);
+  } else {
+    // Nếu đã có 4 kỹ năng, hiển thị các lựa chọn thay thế
+    const titleText = `Học ${newMove.name}? Chọn một kỹ năng để quên đi:`;
+    learnMoveTitle.textContent = titleText;
+    player.moves.forEach((move, index) => {
+      const replaceBtn = document.createElement('button');
+      replaceBtn.textContent = `Quên ${move.name} để học ${newMove.name}`;
+      replaceBtn.onclick = () => {
+        player.moves[index] = newMove;
+        log(`${player.name} đã quên ${move.name} và học ${newMove.name}!`);
+        closeLearnMoveModal();
+      };
+      learnMoveButtons.appendChild(replaceBtn);
+    });
+  }
+
+  // Nút bỏ qua
+  const skipBtn = document.createElement('button');
+  skipBtn.className = 'skip-btn';
+  skipBtn.textContent = 'Không học';
+  skipBtn.onclick = () => {
+    log(`${player.name} đã không học ${newMove.name}.`);
+    closeLearnMoveModal();
+  };
+  learnMoveButtons.appendChild(skipBtn);
+}
+
+function closeLearnMoveModal() {
+  learnMoveModal.style.display = 'none';
+  battleActive = true; // Tiếp tục trận đấu
+  updateHUDs();
+  renderMovesUI();
+}
+
+function checkEndOfBattle() {
+  if (enemy.hp <= 0) {
+    if (isGymBattle) {
+      log(`Bạn đã đánh bại Nhà Lãnh đạo Phòng Gym ${enemy.name}!`);
+    } else {
+      log(`Pokémon hoang dã ${enemy.name} đã ngất! Bạn đã thắng!`);
+    }
+    battleActive = false;
+    endBattle(true);
+  } else if (player.hp <= 0) {
+    if (isGymBattle) {
+      log(`Bạn đã thua Nhà Lãnh đạo Phòng Gym ${enemy.name}!`);
+    } else {
+      log(`${player.name} đã ngất! Bạn đã thua...`);
+    }
+    battleActive = false;
+    endBattle(false);
+  }
+}
+
+function endBattle(playerWon) {
+  if (playerWon) {
+    gainExperience();
+    if (!isGymBattle) {
+      const moneyGained = Math.round(enemy.level * 5 + (Math.random() * 5));
+      player.money += moneyGained;
+      log(`Bạn đã nhận được ${moneyGained} tiền! Tiền của bạn: ${player.money}`);
+    }
+  } else {
+    player.hp = player.maxHp;
+    log(`Pokémon của bạn đã được hồi phục để tiếp tục!`);
+  }
+
+  isGymBattle = false;
+  battleActive = false;
+  battleEl.style.display = 'none';
+  overworldEl.style.display = 'flex';
+  log('Cuộc phiêu lưu tiếp tục! Hãy đi vào một bụi cỏ để tìm Pokémon mới.');
+  updateHUDs();
+}
+
+/* --- Thuốc & Bắt --- */
+function usePotion() {
+  if (!battleActive) return;
+  if (player.bag.items.potion > 0) {
+    const heal = 30;
+    const prev = player.hp;
+    player.hp = clamp(player.hp + heal, 0, player.maxHp);
+    player.bag.items.potion--;
+    log(`${player.name} đã dùng Thuốc! HP ${prev} → ${player.hp}. Còn lại ${player.bag.items.potion} Thuốc.`);
+    updateHUDs();
+  } else {
+    log("Bạn không còn Thuốc nào!");
+  }
+}
+
+function tryCatch() {
+  if (!battleActive || isGymBattle) {
+    log("Bạn không thể bắt Pokémon lúc này!");
+    return;
+  }
+  if (player.bag.items.pokeball > 0) {
+    player.bag.items.pokeball--;
+    const ratio = 1 - (enemy.hp / enemy.maxHp);
+    let baseChance = 0.15 + ratio * 0.6;
+
+    if (enemy.isShiny) {
+      baseChance = baseChance * 0.1;
+    }
+
+    if (Math.random() < baseChance) {
+      log(`Bạn đã bắt được ${enemy.name}! Chúc mừng!`);
+      // Vấn đề: hp của Pokémon trong túi không được thiết lập đúng.
+      // Sửa: Lấy toàn bộ thông tin gốc từ POKEMON_DB và tính toán lại stats.
+      const caughtPokemonTemplate = POKEMON_DB[enemy.originalId];
+      const caughtPokemon = {
+        ...caughtPokemonTemplate,
+        level: enemy.level,
+        hp: enemy.hp,
+        maxHp: enemy.maxHp,
+        isShiny: enemy.isShiny,
+        originalId: enemy.originalId,
+      };
+      player.bag.pokemons.push(caughtPokemon);
+      battleActive = false;
+      endBattle(true);
+    } else {
+      log(`Ôi không! Pokéball đã bị vỡ!`);
+      if (Math.random() < 0.6) setTimeout(enemyTurn, 600);
+    }
+  } else {
+    log("Bạn không còn Pokéball nào!");
+  }
+  updateHUDs();
+}
+
+/* --- Balo --- */
+function toggleBag() {
+  if (battleActive) return;
+  if (bagEl.style.display === 'flex') {
+    bagEl.style.display = 'none';
+    if (gameState === 'overworld') {
+      document.body.style.overflow = 'auto';
+    }
+  } else {
+    renderBag();
+    bagEl.style.display = 'flex';
+    document.body.style.overflow = 'hidden';
+  }
+}
+
+function renderBag() {
+  bagPokemonList.innerHTML = '';
+  if (player.bag.pokemons.length === 0) {
+    bagPokemonList.innerHTML = '<li>Chưa có Pokémon nào được bắt.</li>';
+  } else {
+    player.bag.pokemons.forEach(p => {
+      const shinyText = p.isShiny ? ' (Tỏa sáng)' : '';
+      const li = document.createElement('li');
+      li.textContent = `${p.sprite} ${p.name}${shinyText} (Cấp ${p.level}, HP: ${p.hp}/${p.maxHp})`;
+      bagPokemonList.appendChild(li);
+    });
+  }
+
+  bagItemList.innerHTML = '';
+  const itemNames = { potion: "Thuốc Hồi Phục", pokeball: "Pokéball" };
+  for (const [key, value] of Object.entries(player.bag.items)) {
+    const li = document.createElement('li');
+    li.textContent = `${itemNames[key]}: ${value}`;
+    bagItemList.appendChild(li);
+  }
+}
+
+/* --- Shop --- */
+function openShop() {
+  shopEl.style.display = 'flex';
+  renderShop();
+}
+
+function renderShop() {
+  shopMoneyEl.textContent = `Tiền của bạn: ${player.money}`;
+  shopItemsList.innerHTML = '';
+  for (const key in POKE_MART_ITEMS) {
+    const item = POKE_MART_ITEMS[key];
+    const li = document.createElement('li');
+    li.innerHTML = `
+      <span>${item.name} - ${item.price} Tiền</span>
+      <button onclick="buyItem('${key}')">Mua</button>
+    `;
+    shopItemsList.appendChild(li);
+  }
+}
+
+function buyItem(itemKey) {
+  const item = POKE_MART_ITEMS[itemKey];
+  if (player.money >= item.price) {
+    player.money -= item.price;
+    player.bag.items[itemKey]++;
+    showMessage(`Bạn đã mua 1 ${item.name}.`);
+    renderShop();
+    updateHUDs();
+  } else {
+    showMessage("Bạn không đủ tiền!");
+  }
+}
+
+/* --- Hộp tin nhắn tùy chỉnh --- */
+const messageBox = document.getElementById('messageBox');
+function showMessage(text) {
+  messageBox.textContent = text;
+  messageBox.style.opacity = 1;
+  setTimeout(() => {
+    messageBox.style.opacity = 0;
+  }, 2000);
+}
+
+/* --- Bắt đầu trò chơi chính thức --- */
+function initializeGame() {
+  playerName = playerNameInput.value.trim();
+  rivalName = rivalNameInput.value.trim();
+  const template = POKEMON_DB[selectedStarter];
+  
+  // SỬA LỖI: Tính toán HP tối đa và hiện tại ban đầu
+  const baseMaxHp = template.baseMaxHp;
+  player = {
+    ...template,
+    name: playerName,
+    level: 5,
+    hp: baseMaxHp,
+    maxHp: baseMaxHp,
+    sprite: template.sprite,
+    moves: template.moves.map(m => ({...m})),
+    exp: 0,
+    expToNextLevel: 50,
+    money: 500,
+    bag: {
+      pokemons: [],
+      items: {
+        potion: 3,
+        pokeball: 5
+      }
+    },
+    originalId: selectedStarter
+  };
+
+  log(`Giáo sư Birch: Tốt lắm, ${playerName}! Ta thấy bạn cũng có một đối thủ ở đây. Này ${rivalName}!`);
+  log(`${rivalName}: Chà, ${playerName}, cậu nghĩ cậu có thể đánh bại tớ à? Hãy xem ai sẽ trở thành Nhà huấn luyện Pokémon giỏi nhất!`);
+  const rivalStarterId = STARTER_ADVANTAGE[selectedStarter];
+  const rivalStarter = POKEMON_DB[rivalStarterId];
+  log(`${rivalName} đã chọn ${rivalStarter.name}!`);
+  log(`Cuộc phiêu lưu của cậu bắt đầu ngay bây giờ!`);
+
+  setupEl.style.display = 'none';
+  overworldEl.style.display = 'flex';
+  log('Hãy đi vào một bụi cỏ để tìm Pokémon hoang dã!');
+  gameState = 'overworld';
+  gameLoop();
+}
+
+function startWildBattle(isShiny) {
+  const wildId = WILD_POKEMON_IDS[Math.floor(Math.random()*WILD_POKEMON_IDS.length)];
+  const wt = POKEMON_DB[wildId];
+  const wildLevel = clamp(player.level + Math.floor(Math.random()*3) - 1, 1, 10);
+  
+  // SỬA LỖI: Tính toán HP tối đa và hiện tại cho Pokémon hoang dã
+  const wildMaxHp = Math.round(wt.baseMaxHp * (1 + (wildLevel - 1) * 0.2));
+  enemy = {
+    ...wt,
+    level: wildLevel,
+    hp: wildMaxHp,
+    maxHp: wildMaxHp,
+    sprite: wt.sprite,
+    moves: wt.moves.map(m => ({...m})),
+    isShiny: isShiny,
+    originalId: wildId // Thêm ID gốc để sử dụng khi bắt được
+  };
+
+  overworldEl.style.display = 'none';
+  battleEl.style.display = 'flex';
+  logEl.innerHTML = '';
+  battleActive = true;
+  playerTurn = true;
+  isGymBattle = false;
+  renderMovesUI();
+  updateHUDs();
+  drawField();
+  if (enemy.isShiny) {
+      log(`Một Pokémon hoang dã Tỏa sáng ⭐ ${enemy.name} đã xuất hiện!`);
+  } else {
+      log(`Một Pokémon hoang dã ${enemy.name} đã xuất hiện! Nó cấp ${enemy.level}!`);
+  }
+}
+
+function startGymBattle() {
+  const gymLeader = GYM_LEADER;
+  const gymLeaderLevel = player.level + 3;
+  
+  // SỬA LỖI: Tính toán HP tối đa và hiện tại cho Gym Leader
+  const gymLeaderMaxHp = Math.round(gymLeader.baseMaxHp * (1 + (gymLeaderLevel - 1) * 0.2));
+  enemy = {
+    ...gymLeader,
+    level: gymLeaderLevel,
+    hp: gymLeaderMaxHp,
+    maxHp: gymLeaderMaxHp,
+    moves: gymLeader.moves.map(m => ({...m}))
+  };
+
+  overworldEl.style.display = 'none';
+  battleEl.style.display = 'flex';
+  logEl.innerHTML = '';
+  battleActive = true;
+  playerTurn = true;
+  isGymBattle = true;
+  renderMovesUI();
+  updateHUDs();
+  drawField();
+  log(`Nhà Lãnh đạo Phòng Gym ${enemy.name} thách đấu bạn!`);
+}
+
+function renderMovesUI() {
+  const movesArea = document.getElementById('movesArea');
+  movesArea.innerHTML = '';
+  player.moves.forEach((m, idx) => {
+    const btn = document.createElement('button');
+    btn.className = m.power > 0 ? 'move damaging-move' : 'move non-damaging-move';
+    if (m.power > 0) {
+      btn.textContent = `${m.name} (${m.type}) — Sức mạnh ${m.power}`;
+    } else {
+      btn.textContent = `${m.name} (${m.type}) — Hỗ trợ`;
+    }
+    btn.addEventListener('click', () => playerUseMove(idx));
+    movesArea.appendChild(btn);
+  });
+}
+
+function checkBuildingCollision() {
+  for (const key in BUILDINGS) {
+    const building = BUILDINGS[key];
+    if (playerPosition.x >= building.x && playerPosition.x <= building.x + building.width &&
+        playerPosition.y >= building.y && playerPosition.y <= building.y + building.height) {
+      if (key === 'center') {
+        if (player.hp < player.maxHp) {
+            player.hp = player.maxHp;
+            showMessage("Pokémon của bạn đã được hồi phục!");
+            updateHUDs();
+        } else {
+            showMessage("Pokémon của bạn vẫn khỏe mạnh!");
+        }
+      } else if (key === 'mart') {
+        openShop();
+      } else if (key === 'gym') {
+        startGymBattle();
+      }
+      return true;
+    }
+  }
+  return false;
+}
+
+function checkEncounter() {
+  for (const patch of GRASS_PATCHES) {
+    if (playerPosition.x >= patch.x &&
+        playerPosition.x <= patch.x + patch.width &&
+        playerPosition.y >= patch.y &&
+        playerPosition.y <= patch.y + patch.height) {
+      if (Math.random() < 0.5) {
+        const isShiny = Math.random() < SHINY_CHANCE;
+        startWildBattle(isShiny);
+        break;
+      }
+    }
+  }
+}
+
+// Game loop for overworld map
+function gameLoop() {
+  drawMap();
+  requestAnimationFrame(gameLoop);
+}
+
+// Handle player movement
+document.addEventListener('keydown', (e) => {
+  if (bagEl.style.display === 'flex' && e.key !== 'w') return;
+  if (shopEl.style.display === 'flex' && e.key !== 'w') return;
+
+  if (e.key === 'w') {
+    toggleBag();
+    return;
+  }
+
+  if (gameState !== 'overworld' || battleActive || learnMoveModal.style.display === 'flex') return;
+
+  const prevPos = { ...playerPosition };
+
+  switch (e.key) {
+    case 'ArrowUp':
+      playerPosition.y = Math.max(0, playerPosition.y - playerSpeed);
+      break;
+    case 'ArrowDown':
+      playerPosition.y = Math.min(mapCanvas.height, playerPosition.y + playerSpeed);
+      break;
+    case 'ArrowLeft':
+      playerPosition.x = Math.max(0, playerPosition.x - playerSpeed);
+      break;
+    case 'ArrowRight':
+      playerPosition.x = Math.min(mapCanvas.width, playerPosition.x + playerSpeed);
+      break;
+  }
+
+  if (playerPosition.x !== prevPos.x || playerPosition.y !== prevPos.y) {
+    if (!checkBuildingCollision()) {
+      checkEncounter();
+    }
+  }
+});
+
+/* --- Nhật ký hướng dẫn nhỏ ban đầu --- */
+log('Chào mừng đến với cuộc phiêu lưu Pokémon của riêng bạn!');
+log('Vui lòng nhập tên của bạn và tên đối thủ, sau đó chọn Pokémon khởi đầu để bắt đầu.');
+startBtn.disabled = true;
+battleEl.style.display = 'none';
+overworldEl.style.display = 'none';
+setupEl.style.display = 'flex';
+gameLoop();
+
+</script>
+</body>
+</html>
